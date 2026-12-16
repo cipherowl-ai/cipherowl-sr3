@@ -23,6 +23,17 @@ fetch() {
         --connect-timeout 10 --max-time 120 -fsSL "$@"
 }
 
+# The binary is the only large download. On a slow link a fixed total time
+# fails every attempt, so this gives up only when the transfer stalls and
+# retries transient failures. The progress bar is for a terminal; in captured
+# output (an agent's tool call) it would only add noise.
+fetch_binary() {
+    if [ -t 2 ]; then progress=--progress-bar; else progress=--silent; fi
+    curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+        --connect-timeout 10 --speed-limit 1024 --speed-time 60 \
+        --retry 3 --retry-delay 2 -fSL "$progress" "$@"
+}
+
 command -v curl >/dev/null 2>&1 || fail "curl is required"
 if command -v sha256sum >/dev/null 2>&1; then
     CHECKSUM_TOOL=sha256sum
@@ -81,7 +92,8 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-fetch -o "$TMP/binary" "$DOWNLOAD_URL" || fail "binary download failed"
+echo "  Downloading (a slow connection can take a few minutes)..."
+fetch_binary -o "$TMP/binary" "$DOWNLOAD_URL" || fail "binary download failed"
 [ -s "$TMP/binary" ] || fail "downloaded binary is empty"
 
 # Verify checksum
