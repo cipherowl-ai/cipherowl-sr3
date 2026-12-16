@@ -82,6 +82,15 @@ echo "Installing ${BINARY} ${VERSION} (${OS}/${ARCH})..."
 echo "  From: ${DOWNLOAD_URL}"
 echo "  To:   ${INSTALL_DIR}/${BINARY}"
 
+# An agent's sandbox may refuse writes here; find out before the download,
+# not after it.
+if ! mkdir -p "$INSTALL_DIR" 2>/dev/null ||
+    ! PROBE=$(mktemp "${INSTALL_DIR}/.${BINARY}.XXXXXX" 2>/dev/null); then
+    fail "cannot write to ${INSTALL_DIR}: allow writes there, or set INSTALL_DIR to a writable directory"
+fi
+rm -f "$PROBE"
+[ ! -d "${INSTALL_DIR}/${BINARY}" ] || fail "installation target is a directory"
+
 # Keep the existing installation intact until both downloads are verified.
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/cipherowl-sr3.XXXXXX")
 STAGED=""
@@ -112,8 +121,6 @@ ACTUAL=${ACTUAL%% *}
 echo "  Checksum: verified"
 
 # Install
-mkdir -p "$INSTALL_DIR"
-[ ! -d "${INSTALL_DIR}/${BINARY}" ] || fail "installation target is a directory"
 STAGED=$(mktemp "${INSTALL_DIR}/.${BINARY}.XXXXXX")
 cp "$TMP/binary" "$STAGED"
 chmod 755 "$STAGED"
